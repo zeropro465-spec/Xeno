@@ -10,8 +10,53 @@ jobs:
       - name: Kodlari Indir
         uses: actions/checkout@v4
 
+      - name: worker.hpp Onar ve Guncelleyici Ekle
+        shell: pwsh
+        run: |
+          git checkout e077a1c -- Xeno/include/worker.hpp
+          $w = Get-Content "Xeno/include/worker.hpp" -Raw
+          $inc = "#pragma once`r`n#include <Windows.h>`r`n#include <wininet.h>`r`n#include <regex>`r`n#pragma comment(lib, `"wininet.lib`")"
+          $w = $w -replace '#pragma once', $inc
+          $w = $w -replace 'constexpr std::uint64_t', 'inline std::uint64_t'
+          $loader = @'
+              inline std::uint64_t ObjectValue = 0xc0;
+              inline std::uint64_t ParseHex(const std::string& j, const std::string& k, std::uint64_t f) {
+                  std::regex r("\"" + k + "\"\\s*:\\s*\"0x([0-9a-fA-F]+)\"");
+                  std::smatch m;
+                  return (std::regex_search(j, m, r) && m.size() > 1) ? std::stoull(m[1].str(), nullptr, 16) : f;
+              }
+              inline bool LoadOffsets() {
+                  HINTERNET hI = InternetOpenA("Shadow", 1, 0, 0, 0);
+                  if (!hI) return false;
+                  std::string u = std::string("https://") + "raw.githubusercontent" + ".com/zeropro465-spec/xeno-offsets/main/offsets.json";
+                  HINTERNET hC = InternetOpenUrlA(hI, u.c_str(), 0, 0, 0x80000000 | 0x04000000, 0);
+                  if (!hC) { InternetCloseHandle(hI); return false; }
+                  std::string res; char buf[2048]; DWORD br = 0;
+                  while (InternetReadFile(hC, buf, 2047, &br) && br > 0) { buf[br] = 0; res += buf; }
+                  InternetCloseHandle(hC); InternetCloseHandle(hI);
+                  if (res.empty()) return false;
+                  This = ParseHex(res, "This", This); Name = ParseHex(res, "Name", Name);
+                  Children = ParseHex(res, "Children", Children); Parent = ParseHex(res, "Parent", Parent);
+                  ClassDescriptor = ParseHex(res, "ClassDescriptor", ClassDescriptor); ClassName = ParseHex(res, "ClassName", ClassName);
+                  ModuleScriptEmbedded = ParseHex(res, "ModuleScriptEmbedded", ModuleScriptEmbedded);
+                  IsCoreScript = ParseHex(res, "IsCoreScript", IsCoreScript); ModuleFlags = IsCoreScript - 0x4;
+                  LocalScriptEmbedded = ParseHex(res, "LocalScriptEmbedded", LocalScriptEmbedded);
+                  Bytecode = ParseHex(res, "Bytecode", Bytecode); BytecodeSize = ParseHex(res, "BytecodeSize", BytecodeSize);
+                  LocalPlayer = ParseHex(res, "LocalPlayer", LocalPlayer); ObjectValue = ParseHex(res, "ObjectValue", ObjectValue);
+                  return true;
+              }
+              inline bool _init = LoadOffsets();
+          '@
+          $w = $w -replace 'inline std::uint64_t ObjectValue = 0xc0;', $loader
+          Set-Content "Xeno/include/worker.hpp" $w -Encoding UTF8
+
       - name: MSBuild Kur
         uses: microsoft/setup-msbuild@v2
+
+      - name: vcpkg Kutuphanelerini Kur
+        run: |
+          vcpkg integrate install
+          vcpkg install --triplet x64-windows
 
       - name: NuGet Paketlerini Yukle
         run: nuget restore Xeno.sln
