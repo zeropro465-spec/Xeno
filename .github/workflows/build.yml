@@ -55,6 +55,12 @@ jobs:
       - name: MSBuild Kur
         uses: microsoft/setup-msbuild@v2
 
+      - name: vcpkg Onbellegi
+        uses: actions/cache@v4
+        with:
+          path: C:\vcpkg\installed
+          key: vcpkg-x64-windows
+
       - name: vcpkg Kutuphanelerini Kur
         run: |
           vcpkg integrate install
@@ -71,5 +77,6 @@ jobs:
         with:
           name: Shadow-Executor
           path: |
-            **/Release/*.exe
-            **/Release/*.dll
+            **/*.exe
+            **/*.dll
+            !**/.git/**
