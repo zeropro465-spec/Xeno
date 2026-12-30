@@ -1,0 +1,28 @@
+name: Build Shadow
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Kodlari Indir
+        uses: actions/checkout@v4
+
+      - name: MSBuild Kur
+        uses: microsoft/setup-msbuild@v2
+
+      - name: NuGet Paketlerini Yukle
+        run: nuget restore Xeno.sln
+
+      - name: Projeyi Derle
+        run: msbuild Xeno.sln /p:Configuration=Release /p:Platform=x64
+
+      - name: Shadow EXE Paketle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shadow-Executor
+          path: |
+            **/Release/*.exe
+            **/Release/*.dll
