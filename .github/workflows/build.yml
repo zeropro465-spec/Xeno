@@ -9,6 +9,8 @@ jobs:
     steps:
       - name: Kodlari Indir
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: worker.hpp Onar ve Guncelleyici Ekle
         shell: pwsh
